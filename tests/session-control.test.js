@@ -139,6 +139,41 @@ test("automatic startup is opt-in and missing registration leaves explicit pairi
   expect(enabled.manager.getSnapshot().status).toBe("starting");
 });
 
+test("missing registration during automatic recovery leaves explicit pairing available", async () => {
+  const clock = createFakeClock();
+  const createSession = mock(async (options) => {
+    if (options.savedRegistrationOnly) throw startFailure("registration-missing");
+    return {
+      end: mock(async () => {}),
+      logout: mock(async () => {}),
+      sendSelf: mock(async () => {}),
+    };
+  });
+  const { manager, factory, attempts } = setup({
+    unattendedEnabled: true,
+    clock,
+    createSession,
+  });
+
+  await manager.start();
+  attempts[0].onClose({ reason: "connection-closed", closeConfirmed: true });
+  await clock.advance(2000);
+
+  expect(manager.getSnapshot()).toMatchObject({
+    status: "stopped",
+    recovery: {
+      attempt: 1,
+      nextRetryAt: null,
+      interventionReason: "registration-missing",
+    },
+  });
+
+  await manager.start();
+  expect(factory).toHaveBeenCalledTimes(3);
+  expect(factory.mock.calls.at(-1)[0].savedRegistrationOnly).toBe(false);
+  expect(manager.getSnapshot().status).toBe("starting");
+});
+
 test("manual and automatic Start calls share one unsettled factory promise", async () => {
   const factoryGate = Promise.withResolvers();
   const createSession = mock(async (options) => {

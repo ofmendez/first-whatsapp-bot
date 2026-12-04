@@ -415,7 +415,7 @@ export class SessionController {
         ? error.code
         : undefined;
 
-    if (startErrorCode === "registration-missing" && attempt.kind === "automatic") {
+    if (startErrorCode === "registration-missing" && attempt.automatic) {
       this.#setStatus("stopped", { interventionReason: "registration-missing" });
       return;
     }
